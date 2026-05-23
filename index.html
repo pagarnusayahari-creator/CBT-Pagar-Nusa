@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Pagar Nusa - CBT Kompetensi</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, push, get } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDjWrKxFJ-fAbCjuBicl_ffewcVfIEDXbY",
+            authDomain: "cbt-pagar-nusa.firebaseapp.com",
+            projectId: "cbt-pagar-nusa",
+            storageBucket: "cbt-pagar-nusa.firebasestorage.app",
+            messagingSenderId: "559195648985",
+            appId: "1:559195648985:web:f7f2a38137f32607761fc8",
+            databaseURL: "https://cbt-pagar-nusa-default-rtdb.firebaseio.com"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Fungsi menyimpan ke Firebase
+        window.saveToFirebase = async (data) => {
+            await push(ref(db, 'cbt_records'), data);
+        };
+
+        // Fungsi mengambil dari Firebase
+        window.getFromFirebase = async () => {
+            const snapshot = await get(ref(db, 'cbt_records'));
+            return snapshot.exists() ? Object.values(snapshot.val()) : [];
+        };
+    </script>
+
+    <style>
+        :root { --bg: #f8fafc; --primary: #1e293b; --accent: #f59e0b; --highlight: #3b82f6; --success: #22c55e; --danger: #ef4444; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 30px; border-radius: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .nav-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 20px; }
+        .nav-box { padding: 8px; font-size: 0.8em; background: #e2e8f0; border-radius: 5px; cursor: pointer; text-align: center; }
+        .nav-box.answered { background: var(--highlight); color: white; }
+        .option { background: #f1f5f9; padding: 12px; margin: 8px 0; border-radius: 10px; cursor: pointer; border: 2px solid transparent; }
+        .option.selected { border-color: var(--highlight); background: #eff6ff; }
+        .btn { padding: 12px 20px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; margin: 5px; width: 100%; }
+        .hidden { display: none; }
+        .emoji { font-size: 4em; animation: bounce 1s infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.8em; }
+        th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: center; }
+        .lulus { color: var(--success); font-weight: bold; }
+        .tidak-lulus { color: var(--danger); font-weight: bold; }
+        .score-detail { display: flex; justify-content: space-around; margin: 20px 0; background: #f8fafc; padding: 15px; border-radius: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="app">
+    <div id="landing-page">
+        <h1>Smart Pagar Nusa</h1>
+        <p>CBT Kompetensi Online</p>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin:20px 0;">
+            <div style="background:#fff7ed; padding:15px; border:1px solid #f59e0b; border-radius:15px;"><h3>10 Menit</h3>Waktu</div>
+            <div style="background:#fff7ed; padding:15px; border:1px solid #f59e0b; border-radius:15px;"><h3>25 Soal</h3>Jumlah Soal</div>
+        </div>
+        
+        <select id="participant-select" style="width:100%; padding:15px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:10px;">
+            <option value="">-- Pilih Nama Lengkap --</option>
+        </select>
+        
+        <button class="btn" style="background:var(--primary);" onclick="startExam()">Mulai Ujian</button>
+        <button class="btn" style="background:var(--accent);" onclick="showScoreboard()">Lihat Daftar Nilai</button>
+    </div>
+
+    <div id="exam-page" class="hidden">
+        <div id="nav-grid" class="nav-grid"></div>
+        <h4 id="timer">Waktu: 10:00</h4>
+        <p id="question-text" style="font-weight:bold;"></p>
+        <div id="options-container"></div>
+        <div style="display:flex;">
+            <button class="btn" style="background:var(--primary);" onclick="prevQ()">Sebelumnya</button>
+            <button class="btn" style="background:var(--primary);" onclick="nextQ()">Selanjutnya</button>
+        </div>
+        <button class="btn" style="background:var(--danger);" onclick="finishExam()">Akhiri Ujian</button>
+    </div>
+
+    <div id="result-page" class="hidden" style="text-align:center;">
+        <div id="emoji-box" class="emoji"></div>
+        <h2 id="final-msg"></h2>
+        <div class="score-detail">
+            <div><strong>Benar:</strong><br><span id="res-benar">0</span></div>
+            <div><strong>Salah:</strong><br><span id="res-salah">0</span></div>
+            <div><strong>Kosong:</strong><br><span id="res-kosong">0</span></div>
+        </div>
+        <h1 id="total-score" style="font-size:3em; color:var(--highlight);">0</h1>
+        <p>Total Nilai</p>
+        <p style="font-size: 0.9em; color: #64748b;">
+            Sisa Waktu: <span id="res-time">0</span><br>
+            Tanggal: <span id="res-date"></span>
+        </p>
+        <button class="btn" style="background:var(--primary);" onclick="location.reload()">Kembali ke Menu</button>
+    </div>
+
+    <div id="scoreboard-page" class="hidden">
+        <h2>Daftar Nilai</h2>
+        <div style="overflow-x:auto;">
+            <table id="score-table">
+                <thead><tr><th>No</th><th>Nama</th><th>B</th><th>S</th><th>K</th><th>Total</th><th>Status</th></tr></thead>
+                <tbody id="score-body"></tbody>
+            </table>
+        </div>
+        <button class="btn" style="background:var(--highlight);" onclick="exportCSV()">Ekspor ke CSV</button>
+        <button class="btn" style="background:var(--primary);" onclick="location.reload()">Kembali</button>
+    </div>
+</div>
+
+<script>
+    const students = [
+        "Ari Setiawan", "Aurelia Armeytasari", "Candra Prasetya", "Fahmi Fairuz", "Fitri Adi Firmansyah", 
+        "Ikke Nurhayati", "Lailathul Winda Rahma Diyah", "Leonaldy", "Lukman Nur Kha'kim", "M. Khilmi Ramadhan", 
+        "M. Najih Aufani", "M. Shafick Putra Achtoni", "Muhammad Rif'an Fanani", "Rahmad Ghaniy Ramadhan", 
+        "Rayhan Asilah Putri", "Revanda Aries Pratama"
+    ].sort();
+
+    const select = document.getElementById('participant-select');
+    students.forEach(s => { select.innerHTML += `<option value="${s}">${s}</option>`; });
+
+    const questions = [
+        {q:"Berapa poin yang diberikan jika pesilat berhasil melakukan serangan teknik 2x pukulan, 2x tendangan yang berbeda kemudian di akhiri dengan tangkapan bantingan masuk dengan sah?", a:["9 poin", "8 poin", "10 poin", "12 poin"], correct:0},
+        {q:"Berapa poin yang didapatkan jika pesilat berhasil melakukan serangan teknik pukulan yang masuk ke sasaran disertai tangkisan dan tendangan?", a:["3 poin", "4 poin", "5 poin", "6 poin"], correct:1},
+        {q:"Apa hukuman yang diberikan jika pesilat melakukan pelanggaran ringan sebanyak dua kali dalam satu babak?", a:["Binaan II", "Teguran I", "Teguran II", "Pengurangan poin langsung"], correct:1},
+        {q:"Berapa poin yang diberikan untuk teknik tangkapan bantingan yang berhasil menjatuhkan lawan?", a:["2 poin", "3 poin", "4 poin", "5 poin"], correct:2},
+        {q:"Apakah serangan ke arah sendi diperbolehkan dalam kategori tanding?", a:["Ya", "Tidak, itu pelanggaran berat", "Boleh jika tidak sengaja", "Tergantung wasit"], correct:1},
+        {q:"Apa yang dimaksud dengan 'Serangan sah'?", a:["Serangan mengenai sasaran tanpa kaidah", "Serangan dengan pola langkah dan kaidah", "Serangan saat keluar gelanggang", "Serangan setelah aba-aba berhenti"], correct:1},
+        {q:"Berapa durasi waktu untuk satu babak dalam pertandingan pencak silat standar?", a:["1 menit", "2 menit bersih", "3 menit", "5 menit"], correct:1},
+        {q:"Apa tindakan wasit jika pesilat terkena serangan sah yang menyebabkannya tidak mampu melanjutkan pertandingan?", a:["Diskualifikasi", "Kemenangan mutlak", "Lanjut bertanding", "Pelanggaran"], correct:1},
+        {q:"Apakah pesilat boleh melakukan serangan saat wasit memberi aba-aba 'BERHENTI'?", a:["Boleh", "Tidak boleh", "Boleh jika mendesak", "Tergantung juri"], correct:1},
+        {q:"Apa status poin jika serangan mengenai sasaran namun dilakukan bersamaan dengan pelanggaran?", a:["Sah", "Poin tidak sah", "Poin setengah", "Poin ganda"], correct:1},
+        {q:"Apa aspek utama yang dinilai dalam penampilan kategori Tunggal?", a:["Kecepatan lari", "Kemantapan, keindahan, penjiwaan", "Kekuatan fisik", "Jumlah teknik"], correct:1},
+        {q:"Berapa durasi waktu ideal untuk penampilan kategori Tunggal?", a:["1 menit 20 detik", "2 menit 15 detik", "3 menit", "2 menit 30 detik"], correct:2},
+        {q:"Apa yang terjadi jika pesilat kategori Seni melebihi waktu yang ditentukan?", a:["Tetap dinilai", "Pengurangan nilai/penalti", "Diskualifikasi", "Juara otomatis"], correct:1},
+        {q:"Bagaimana penilaian untuk kategori Ganda terkait sinergi pasangan?", a:["Kecepatan", "Kekompakan dan keselarasan", "Berat badan", "Keindahan"], correct:1},
+        {q:"Apakah penggunaan senjata diperbolehkan dalam kategori Regu?", a:["Boleh", "Tidak, tangan kosong", "Hanya untuk wanita", "Tergantung juri"], correct:1},
+        {q:"Apa yang dimaksud dengan 'Nilai Kesalahan' dalam kategori Seni?", a:["Nilai bonus", "Pengurangan karena tidak sesuai pakem", "Nilai tambahan", "Nilai wasit"], correct:1},
+        {q:"Berapa jumlah pesilat dalam kategori Regu?", a:["2 orang", "3 orang", "4 orang", "5 orang"], correct:1},
+        {q:"Apa peran musik pengiring dalam penampilan Seni?", a:["Menutup suara", "Sinkronisasi tempo gerak", "Sebagai pajangan", "Hanya pelengkap"], correct:1},
+        {q:"Apakah improvisasi gerakan diperbolehkan di luar jurus baku?", a:["Boleh", "Tidak, harus sesuai pakem", "Boleh jika indah", "Boleh jika sulit"], correct:1},
+        {q:"Faktor apa yang dinilai dari segi ekspresi pesilat kategori seni?", a:["Kekuatan otot", "Penjiwaan/penghayatan gerak", "Kecepatan gerak", "Wajah cantik/tampan"], correct:1},
+        {q:"Apa kepanjangan dari Pagar Nusa?", a:["Pagar NU dan Bangsa", "Persatuan Silat Nasional", "Pagarnusa", "Pagar Negara"], correct:0},
+        {q:"Di bawah naungan organisasi keagamaan manakah Pagar Nusa bernaung?", a:["Muhammadiyah", "Nahdlatul Ulama", "Persis", "Pemerintah"], correct:1},
+        {q:"Apa tujuan utama didirikannya Pagar Nusa?", a:["Cari popularitas", "Menjaga ulama, kyai, kedaulatan", "Bisnis", "Olahraga murni"], correct:1},
+        {q:"Siapa pendiri/inisiator Pagar Nusa?", a:["Gus Dur", "KH. Maksum Jauhari (Gus Maksum)", "KH. Hasyim Asyari", "Bupati"], correct:1},
+        {q:"Apa semboyan spirit Pagar Nusa?", a:["La Ghaliba Illa Billah", "NKRI Harga Mati", "Pancasila Jaya", "Silat Juara"], correct:0}
+    ];
+
+    let currentQ = 0, userAnswers = new Array(25).fill(null), timeLeft = 600, timerInterval;
+
+    function startExam() {
+        let name = document.getElementById('participant-select').value;
+        if(!name) return alert("Pilih Nama Terlebih Dahulu!");
+        document.getElementById('landing-page').classList.add('hidden');
+        document.getElementById('exam-page').classList.remove('hidden');
+        renderNav(); renderQuestion();
+        timerInterval = setInterval(() => {
+            let m = Math.floor(timeLeft/60), s = timeLeft%60;
+            document.getElementById('timer').innerText = `Waktu: ${m}:${s<10?'0':''}${s}`;
+            if(timeLeft-- <= 0) { clearInterval(timerInterval); finishExam(); }
+        }, 1000);
+    }
+    
+    function renderNav() {
+        let grid = document.getElementById('nav-grid'); grid.innerHTML = "";
+        questions.forEach((_, i) => { grid.innerHTML += `<div class="nav-box ${userAnswers[i]!==null?'answered':''}" onclick="currentQ=${i}; renderQuestion()">${i+1}</div>`; });
+    }
+
+    function renderQuestion() {
+        document.getElementById('question-text').innerText = (currentQ+1) + ". " + questions[currentQ].q;
+        let cont = document.getElementById('options-container'); cont.innerHTML = "";
+        questions[currentQ].a.forEach((opt, i) => {
+            cont.innerHTML += `<div class="option ${userAnswers[currentQ]===i?'selected':''}" onclick="userAnswers[currentQ]=${i}; renderQuestion(); renderNav();">${String.fromCharCode(65+i)}. ${opt}</div>`;
+        });
+    }
+
+    function prevQ() { if(currentQ>0) { currentQ--; renderQuestion(); } }
+    function nextQ() { if(currentQ<24) { currentQ++; renderQuestion(); } }
+
+    function finishExam() {
+        clearInterval(timerInterval);
+        let benar=0, salah=0, kosong=0, name = document.getElementById('participant-select').value;
+        userAnswers.forEach((ans, i) => {
+            if(ans === questions[i].correct) benar++;
+            else if(ans === null) kosong++;
+            else salah++;
+        });
+        let total = (benar*4) + (salah*1) + (kosong*0);
+        let sisa = 600 - (timeLeft + 1);
+        let m = Math.floor(sisa/60), s = sisa%60;
+        let waktuPakai = `${m} menit ${s} detik`;
+        let tanggal = new Date().toLocaleDateString('id-ID');
+
+        // Ganti bagian localStorage dengan:
+        let record = { name, benar, salah, kosong, total, status: total>=70?'Lulus':'Tidak Lulus', waktuPakai, tanggal };
+        window.saveToFirebase(record);
+
+        document.getElementById('exam-page').classList.add('hidden');
+        document.getElementById('result-page').classList.remove('hidden');
+        document.getElementById('final-msg').innerText = total>=70 ? `Selamat ${name}, Anda Lulus!` : `Mohon maaf ${name}, Anda belum lulus.`;
+        document.getElementById('emoji-box').innerText = total>=70 ? "😊" : "😢";
+        document.getElementById('res-benar').innerText = benar;
+        document.getElementById('res-salah').innerText = salah;
+        document.getElementById('res-kosong').innerText = kosong;
+        document.getElementById('total-score').innerText = total;
+        document.getElementById('res-time').innerText = waktuPakai;
+        document.getElementById('res-date').innerText = tanggal;
+    }
+
+    async function showScoreboard() {
+        document.getElementById('landing-page').classList.add('hidden');
+        document.getElementById('scoreboard-page').classList.remove('hidden');
+        
+        // Ganti bagian localStorage dengan:
+        let records = await window.getFromFirebase();
+        records.sort((a,b) => b.total - a.total);
+        
+        let tbody = document.getElementById('score-body'); tbody.innerHTML = "";
+        records.forEach((r, idx) => {
+            tbody.innerHTML += `<tr><td>${idx+1}</td><td>${r.name}</td><td>${r.benar}</td><td>${r.salah}</td><td>${r.kosong}</td><td>${r.total}</td><td class="${r.status === 'Lulus' ? 'lulus' : 'tidak-lulus'}">${r.status}</td></tr>`;
+        });
+    }
+
+    function exportCSV() {
+        // Tetap menggunakan logic lokal untuk ekspor CSV agar tetap bisa berjalan
+        let records = JSON.parse(localStorage.getItem('cbt_records') || "[]");
+        let csv = "No,Nama,Benar,Salah,Kosong,Total,Status,Waktu Pengerjaan,Tanggal\n";
+        records.forEach((r, i) => csv += `${i+1},${r.name},${r.benar},${r.salah},${r.kosong},${r.total},${r.status},${r.waktuPakai},${r.tanggal}\n`);
+        let blob = new Blob([csv], {type: 'text/csv'});
+        let a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Daftar_Nilai_CBT.csv'; a.click();
+    }
+</script>
+</body>
+</html>
